@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-fullscreen">
+    <meta name="screen-orientation" content="landscape">
+    <title>SPIROB Controller</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            position: fixed;
+            touch-action: none;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        /* Force landscape orientation message */
+        .orientation-message {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0d1117;
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            color: #00ff88;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .rotate-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+            animation: rotate 2s ease-in-out infinite;
+        }
+        
+        @keyframes rotate {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(90deg); }
+        }
+        
+        @media (orientation: portrait) {
+            .orientation-message {
+                display: flex;
+            }
+            .container {
+                display: none;
+            }
+        }
+        
+        .container {
+            width: 100vw;
+            height: 100vh;
+            background: #0d1117;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Top Bar */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 15px;
+            background: rgba(13, 17, 23, 0.95);
+            min-height: 60px;
+        }
+        
+        .mode-buttons, .connection-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .mode-btn, .conn-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: rgba(30, 50, 60, 0.9);
+            border: 2px solid rgba(100, 255, 200, 0.3);
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .mode-btn:hover, .conn-btn:hover {
+            background: rgba(50, 80, 90, 0.9);
+            border-color: rgba(100, 255, 200, 0.6);
+            transform: scale(1.05);
+        }
+        
+        .mode-btn.active {
+            background: rgba(0, 180, 120, 0.8);
+            border-color: #00ff88;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+        }
+        
+        .conn-btn.connected {
+            background: rgba(0, 180, 120, 0.8);
+            border-color: #00ff88;
+        }
+        
+        /* Main Control Area */
+        .control-area {
+            flex: 1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 40px;
+            position: relative;
+        }
+        
+        /* Joystick Styles */
+        .joystick-container {
+            width: 180px;
+            height: 180px;
+            position: relative;
+        }
+        
+        .joystick-base {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(circle at center, rgba(20, 60, 50, 0.8), rgba(10, 30, 25, 0.9));
+            border: 3px solid rgba(0, 255, 136, 0.4);
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.5), 0 0 40px rgba(0, 255, 136, 0.2);
+            position: relative;
+        }
+        
+        .joystick-stick {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, rgba(0, 255, 136, 0.9), rgba(0, 180, 100, 0.7));
+            border: 2px solid #00ff88;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            cursor: grab;
+            box-shadow: 0 4px 15px rgba(0, 255, 136, 0.4);
+            transition: box-shadow 0.2s;
+            touch-action: none;
+        }
+        
+        .joystick-stick:active {
+            cursor: grabbing;
+            box-shadow: 0 2px 10px rgba(0, 255, 136, 0.6);
+        }
+        
+        .joystick-direction {
+            position: absolute;
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 20px;
+            font-weight: bold;
+        }
+        
+        .dir-up { top: 8px; left: 50%; transform: translateX(-50%); }
+        .dir-down { bottom: 8px; left: 50%; transform: translateX(-50%); }
+        .dir-left { left: 8px; top: 50%; transform: translateY(-50%); }
+        .dir-right { right: 8px; top: 50%; transform: translateY(-50%); }
+        
+        /* Center Controls */
+        .center-controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .special-btn {
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            background: rgba(30, 50, 60, 0.9);
+            border: 2px solid rgba(100, 255, 200, 0.3);
+            color: #fff;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+        
+        .special-btn:active {
+            background: rgba(0, 180, 120, 0.8);
+            border-color: #00ff88;
+            transform: scale(0.95);
+        }
+        
+        .center-btn {
+            width: 65px;
+            height: 65px;
+            font-size: 28px;
+        }
+        
+        /* Bottom Function Buttons */
+        .function-bar {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(13, 17, 23, 0.95);
+            min-height: 70px;
+            align-items: center;
+        }
+        
+        .func-btn {
+            padding: 12px 20px;
+            background: rgba(30, 50, 60, 0.9);
+            border: 2px solid rgba(100, 255, 200, 0.3);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 70px;
+            touch-action: manipulation;
+            line-height: 1.2;
+        }
+        
+        .func-btn small {
+            display: block;
+            font-size: 10px;
+            margin-top: 2px;
+        }
+        
+        .func-btn:active {
+            background: rgba(0, 180, 120, 0.8);
+            border-color: #00ff88;
+            transform: translateY(2px);
+        }
+        
+        /* Status Display */
+        .status-display {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 8px 16px;
+            border-radius: 20px;
+            border: 1px solid rgba(100, 255, 200, 0.3);
+            color: #00ff88;
+            font-size: 12px;
+            display: none;
+            z-index: 50;
+            white-space: nowrap;
+        }
+        
+        .status-display.show {
+            display: block;
+        }
+        
+        /* Command Monitor */
+        .command-monitor {
+            position: fixed;
+            top: 75px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 350px;
+            background: rgba(13, 17, 23, 0.98);
+            border: 2px solid rgba(100, 255, 200, 0.3);
+            border-radius: 12px;
+            padding: 12px;
+            max-height: 200px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            z-index: 90;
+        }
+        
+        .monitor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(100, 255, 200, 0.3);
+        }
+        
+        .monitor-title {
+            color: #00ff88;
+            font-size: 13px;
+            font-weight: bold;
+        }
+        
+        .monitor-toggle {
+            background: rgba(30, 50, 60, 0.9);
+            border: 1px solid rgba(100, 255, 200, 0.3);
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 10px;
+        }
+        
+        .command-log {
+            flex: 1;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 9px;
+            color: #00ff88;
+        }
+        
+        .command-entry {
+            padding: 6px;
+            margin-bottom: 4px;
+            background: rgba(0, 255, 136, 0.1);
+            border-left: 2px solid #00ff88;
+            border-radius: 3px;
+            word-wrap: break-word;
+        }
+        
+        .command-time {
+            color: #888;
+            font-size: 8px;
+            margin-bottom: 2px;
+        }
+        
+        .command-data {
+            color: #00ff88;
+        }
+        
+        .command-monitor.minimized {
+            width: 100px;
+            height: 50px;
+            padding: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: translateX(-50%);
+        }
+        
+        .command-monitor.minimized:hover {
+            background: rgba(20, 30, 40, 0.95);
+            border-color: rgba(100, 255, 200, 0.6);
+        }
+        
+        .command-monitor.minimized .command-log,
+        .command-monitor.minimized .monitor-header {
+            display: none;
+        }
+        
+        .command-monitor.minimized::after {
+            content: '📊 Monitor\A(Tap to expand)';
+            white-space: pre;
+            color: #00ff88;
+            font-size: 10px;
+            text-align: center;
+            line-height: 1.3;
+        }
+        
+        /* Voice Instructions */
+        .voice-instructions {
+            position: fixed;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(13, 17, 23, 0.95);
+            border: 2px solid rgba(255, 200, 100, 0.5);
+            border-radius: 12px;
+            padding: 15px 20px;
+            color: #ffc864;
+            font-size: 13px;
+            text-align: center;
+            display: none;
+            z-index: 95;
+            max-width: 90%;
+            box-shadow: 0 4px 20px rgba(255, 200, 100, 0.3);
+        }
+        
+        .voice-instructions.show {
+            display: block;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        .voice-instructions .title {
+            font-weight: bold;
+            font-size: 15px;
+            margin-bottom: 8px;
+            color: #00ff88;
+        }
+        
+        .voice-instructions .commands {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        
+        .voice-instructions .cmd {
+            background: rgba(255, 200, 100, 0.2);
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: 11px;
+            border: 1px solid rgba(255, 200, 100, 0.3);
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        /* Voice Feedback Message */
+        .voice-feedback {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 255, 136, 0.95);
+            color: #0d1117;
+            font-size: 24px;
+            font-weight: bold;
+            padding: 20px 40px;
+            border-radius: 15px;
+            display: none;
+            z-index: 999;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.6);
+            animation: voicePop 0.3s ease-out;
+        }
+        
+        .voice-feedback.show {
+            display: block;
+        }
+        
+        @keyframes voicePop {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        
+        /* Connection Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .modal.show {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: #1a1f3a;
+            padding: 30px;
+            border-radius: 15px;
+            border: 2px solid rgba(100, 255, 200, 0.3);
+            max-width: 400px;
+            width: 90%;
+        }
+        
+        .modal-title {
+            color: #00ff88;
+            font-size: 24px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .modal-input {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            background: rgba(30, 50, 60, 0.9);
+            border: 2px solid rgba(100, 255, 200, 0.3);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 16px;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .modal-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .modal-btn.primary {
+            background: rgba(0, 180, 120, 0.8);
+            color: #fff;
+        }
+        
+        .modal-btn.secondary {
+            background: rgba(60, 60, 60, 0.8);
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <!-- Orientation Message -->
+    <div class="orientation-message">
+        <div class="rotate-icon">📱</div>
+        <h2>Please Rotate Your Device</h2>
+        <p>This app works best in landscape mode</p>
+    </div>
+    
+    <div class="container">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div class="mode-buttons">
+                <button class="mode-btn" data-mode="joystick" title="Button/Joystick Mode">🎮</button>
+                <button class="mode-btn" data-mode="gyro" title="Gyro Mode">📱</button>
+                <button class="mode-btn" data-mode="voice" title="Voice Mode">🎤</button>
+                <button class="mode-btn" data-mode="object" title="Object Following">👁️</button>
+                <button class="mode-btn" data-mode="auto" title="Auto Mode">🤖</button>
+            </div>
+            
+            <div class="connection-buttons">
+                <button class="conn-btn" id="bluetoothBtn" title="Bluetooth">🔵</button>
+                <button class="conn-btn" id="wifiBtn" title="WiFi">📶</button>
+                <button class="conn-btn" id="menuBtn" title="Menu">☰</button>
+            </div>
+        </div>
+        
+        <!-- Status Display -->
+        <div class="status-display" id="statusDisplay">Mode: Button/Joystick | Connection: None</div>
+        
+        <!-- Command Monitor -->
+        <div class="command-monitor" id="commandMonitor">
+            <div class="monitor-header">
+                <div class="monitor-title">📊 Command Monitor</div>
+                <button class="monitor-toggle" id="monitorToggle">Minimize</button>
+            </div>
+            <div class="command-log" id="commandLog">
+                <div style="color: #888; text-align: center; padding: 20px;">
+                    Waiting for commands...
+                </div>
+            </div>
+        </div>
+        
+        <!-- Voice Instructions -->
+        <div class="voice-instructions" id="voiceInstructions">
+            <div class="title">🎤 Listening... Say a command:</div>
+            <div class="commands">
+                <span class="cmd">"Forward"</span>
+                <span class="cmd">"Backward"</span>
+                <span class="cmd">"Left"</span>
+                <span class="cmd">"Right"</span>
+                <span class="cmd">"Stop"</span>
+                <span class="cmd">"Dance"</span>
+            </div>
+        </div>
+        
+        <!-- Voice Feedback -->
+        <div class="voice-feedback" id="voiceFeedback"></div>
+        
+        <!-- Main Control Area -->
+        <div class="control-area">
+            <!-- Left Joystick (Forward/Backward) -->
+            <div class="joystick-container">
+                <div class="joystick-base">
+                    <div class="joystick-direction dir-up">▲</div>
+                    <div class="joystick-direction dir-down">▼</div>
+                    <div class="joystick-stick" id="leftJoystick"></div>
+                </div>
+            </div>
+            
+            <!-- Center Controls -->
+            <div class="center-controls">
+                <button class="special-btn" id="hornBtn" title="Horn">🔊</button>
+                <button class="special-btn center-btn" id="centerBtn" title="Center Control">🎯</button>
+                <button class="special-btn" id="lightBtn" title="Light">💡</button>
+            </div>
+            
+            <!-- Right Joystick (Left/Right) -->
+            <div class="joystick-container">
+                <div class="joystick-base">
+                    <div class="joystick-direction dir-left">◄</div>
+                    <div class="joystick-direction dir-right">►</div>
+                    <div class="joystick-stick" id="rightJoystick"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Bottom Function Buttons -->
+        <div class="function-bar">
+            <button class="func-btn" data-func="f1">F1<br><small>Dance</small></button>
+            <button class="func-btn" data-func="f2">F2<br><small>Anger</small></button>
+            <button class="func-btn" data-func="f3">F3<br><small>Fun</small></button>
+            <button class="func-btn" data-func="f4">F4<br><small>Custom</small></button>
+            <button class="func-btn" data-func="f5">F5<br><small>Custom</small></button>
+        </div>
+    </div>
+    
+    <!-- Connection Modals -->
+    <div class="modal" id="bluetoothModal">
+        <div class="modal-content">
+            <h2 class="modal-title">Bluetooth Connection</h2>
+            <select class="modal-input" id="btDeviceList">
+                <option>Scanning for devices...</option>
+            </select>
+            <div class="modal-buttons">
+                <button class="modal-btn primary" id="btConnectBtn">Connect</button>
+                <button class="modal-btn secondary" id="btCancelBtn">Cancel</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="modal" id="wifiModal">
+        <div class="modal-content">
+            <h2 class="modal-title">WiFi Connection</h2>
+            <input type="text" class="modal-input" id="wifiIp" placeholder="ESP32 IP Address (e.g., 192.168.4.1)">
+            <input type="number" class="modal-input" id="wifiPort" placeholder="Port (default: 80)" value="80">
+            <div class="modal-buttons">
+                <button class="modal-btn primary" id="wifiConnectBtn">Connect</button>
+                <button class="modal-btn secondary" id="wifiCancelBtn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State Management
+        let state = {
+            mode: 'joystick',
+            connection: 'none',
+            leftJoystick: { x: 0, y: 0 },
+            rightJoystick: { x: 0, y: 0 },
+            lights: false,
+            btDevice: null,
+            btCharacteristic: null,
+            wsConnection: null
+        };
+        
+        // Mode Selection
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                // Stop previous mode activities
+                if (state.mode === 'voice') {
+                    stopVoiceRecognition();
+                } else if (state.mode === 'gyro') {
+                    stopGyroControl();
+                }
+                
+                // Update UI
+                document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                
+                // Set new mode
+                const newMode = btn.dataset.mode;
+                state.mode = newMode;
+                updateStatus();
+                
+                console.log('Mode changed to:', newMode);
+                
+                // Start new mode activities
+                if (newMode === 'voice') {
+                    startVoiceRecognition();
+                } else if (newMode === 'gyro') {
+                    startGyroControl();
+                } else if (newMode === 'object') {
+                    alert('Object Following Mode: Not yet implemented. Will use camera for object tracking.');
+                    sendCommand({ type: 'mode', value: 'object_following' });
+                } else if (newMode === 'auto') {
+                    alert('Auto Mode: Robot will execute pre-programmed autonomous behavior.');
+                    sendCommand({ type: 'mode', value: 'autonomous' });
+                } else if (newMode === 'joystick') {
+                    console.log('Joystick mode active - use joysticks to control');
+                }
+            });
+        });
+        
+        // Initialize joystick mode as active
+        document.querySelector('[data-mode="joystick"]').classList.add('active');
+        
+        // Joystick Control
+        function initJoystick(stickId, axis) {
+            const stick = document.getElementById(stickId);
+            const base = stick.parentElement;
+            let isDragging = false;
+            
+            const handleMove = (clientX, clientY) => {
+                if (!isDragging) return;
+                
+                const rect = base.getBoundingClientRect();
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+                
+                let x = clientX - rect.left - centerX;
+                let y = clientY - rect.top - centerY;
+                
+                const distance = Math.sqrt(x * x + y * y);
+                const maxDistance = centerX - 40;
+                
+                if (distance > maxDistance) {
+                    const angle = Math.atan2(y, x);
+                    x = Math.cos(angle) * maxDistance;
+                    y = Math.sin(angle) * maxDistance;
+                }
+                
+                stick.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
+                
+                const normalizedX = (x / maxDistance).toFixed(2);
+                const normalizedY = (y / maxDistance).toFixed(2);
+                
+                if (axis === 'left') {
+                    state.leftJoystick = { x: 0, y: -parseFloat(normalizedY) };
+                } else {
+                    state.rightJoystick = { x: parseFloat(normalizedX), y: 0 };
+                }
+                
+                sendCommand();
+            };
+            
+            const handleEnd = () => {
+                if (!isDragging) return;
+                isDragging = false;
+                stick.style.transform = 'translate(-50%, -50%)';
+                
+                if (axis === 'left') {
+                    state.leftJoystick = { x: 0, y: 0 };
+                } else {
+                    state.rightJoystick = { x: 0, y: 0 };
+                }
+                
+                sendCommand();
+            };
+            
+            stick.addEventListener('mousedown', () => isDragging = true);
+            stick.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                isDragging = true;
+            });
+            
+            document.addEventListener('mousemove', (e) => handleMove(e.clientX, e.clientY));
+            document.addEventListener('touchmove', (e) => {
+                if (e.touches.length > 0) {
+                    handleMove(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            });
+            
+            document.addEventListener('mouseup', handleEnd);
+            document.addEventListener('touchend', handleEnd);
+        }
+        
+        initJoystick('leftJoystick', 'left');
+        initJoystick('rightJoystick', 'right');
+        
+        // Function Buttons
+        document.querySelectorAll('.func-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const func = btn.dataset.func;
+                sendCommand({ type: 'function', value: func });
+                btn.style.background = 'rgba(0, 180, 120, 0.8)';
+                setTimeout(() => {
+                    btn.style.background = '';
+                }, 200);
+            });
+        });
+        
+        // Special Buttons
+        document.getElementById('hornBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            sendCommand({ type: 'horn', value: true });
+        });
+        
+        document.getElementById('lightBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.lights = !state.lights;
+            sendCommand({ type: 'light', value: state.lights });
+            document.getElementById('lightBtn').style.background = state.lights ? 'rgba(0, 180, 120, 0.8)' : '';
+        });
+        
+        document.getElementById('centerBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            sendCommand({ type: 'center', value: true });
+        });
+        
+        // Bluetooth Connection
+        document.getElementById('bluetoothBtn').addEventListener('click', () => {
+            document.getElementById('bluetoothModal').classList.add('show');
+        });
+        
+        document.getElementById('btConnectBtn').addEventListener('click', async () => {
+            try {
+                const device = await navigator.bluetooth.requestDevice({
+                    acceptAllDevices: true,
+                    optionalServices: ['4fafc201-1fb5-459e-8fcc-c5c9c331914b']
+                });
+                
+                const server = await device.gatt.connect();
+                const service = await server.getPrimaryService('4fafc201-1fb5-459e-8fcc-c5c9c331914b');
+                const characteristic = await service.getCharacteristic('beb5483e-36e1-4688-b7f5-ea07361b26a8');
+                
+                state.btDevice = device;
+                state.btCharacteristic = characteristic;
+                state.connection = 'bluetooth';
+                
+                document.getElementById('bluetoothBtn').classList.add('connected');
+                document.getElementById('bluetoothModal').classList.remove('show');
+                updateStatus();
+            } catch (error) {
+                alert('Bluetooth connection failed: ' + error);
+            }
+        });
+        
+        document.getElementById('btCancelBtn').addEventListener('click', () => {
+            document.getElementById('bluetoothModal').classList.remove('show');
+        });
+        
+        // WiFi Connection
+        document.getElementById('wifiBtn').addEventListener('click', () => {
+            document.getElementById('wifiModal').classList.add('show');
+        });
+        
+        document.getElementById('wifiConnectBtn').addEventListener('click', () => {
+            const ip = document.getElementById('wifiIp').value;
+            const port = document.getElementById('wifiPort').value || 80;
+            
+            if (!ip) {
+                alert('Please enter ESP32 IP address');
+                return;
+            }
+            
+            try {
+                state.wsConnection = { ip, port };
+                state.connection = 'wifi';
+                document.getElementById('wifiBtn').classList.add('connected');
+                document.getElementById('wifiModal').classList.remove('show');
+                updateStatus();
+            } catch (error) {
+                alert('WiFi connection failed: ' + error);
+            }
+        });
+        
+        document.getElementById('wifiCancelBtn').addEventListener('click', () => {
+            document.getElementById('wifiModal').classList.remove('show');
+        });
+        
+        // Send Command
+        function sendCommand(customCmd = null) {
+            const cmd = customCmd || {
+                type: 'movement',
+                forward: state.leftJoystick.y,
+                turn: state.rightJoystick.x
+            };
+            
+            const cmdString = JSON.stringify(cmd);
+            
+            // Log command to monitor
+            logCommand(cmd);
+            
+            if (state.connection === 'bluetooth' && state.btCharacteristic) {
+                const encoder = new TextEncoder();
+                state.btCharacteristic.writeValue(encoder.encode(cmdString));
+            } else if (state.connection === 'wifi' && state.wsConnection) {
+                fetch(`http://${state.wsConnection.ip}:${state.wsConnection.port}/cmd`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: cmdString
+                }).catch(err => console.error('WiFi send error:', err));
+            }
+        }
+        
+        // Command Logger
+        function logCommand(cmd) {
+            const logDiv = document.getElementById('commandLog');
+            const entry = document.createElement('div');
+            entry.className = 'command-entry';
+            
+            const time = new Date().toLocaleTimeString('en-US', { 
+                hour12: false, 
+                hour: '2-digit', 
+                minute: '2-digit', 
+                second: '2-digit',
+                fractionalSecondDigits: 3
+            });
+            
+            entry.innerHTML = `
+                <div class="command-time">${time}</div>
+                <div class="command-data">${JSON.stringify(cmd, null, 2)}</div>
+            `;
+            
+            logDiv.insertBefore(entry, logDiv.firstChild);
+            
+            // Keep only last 20 entries
+            while (logDiv.children.length > 20) {
+                logDiv.removeChild(logDiv.lastChild);
+            }
+        }
+        
+        // Monitor Toggle
+        const monitor = document.getElementById('commandMonitor');
+        const monitorToggleBtn = document.getElementById('monitorToggle');
+        
+        monitorToggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation(); // Prevent parent click handler
+            if (monitor.classList.contains('minimized')) {
+                monitor.classList.remove('minimized');
+                monitorToggleBtn.textContent = 'Minimize';
+            } else {
+                monitor.classList.add('minimized');
+                monitorToggleBtn.textContent = 'Expand';
+            }
+        });
+        
+        // Click minimized monitor to expand
+        monitor.addEventListener('click', (e) => {
+            if (monitor.classList.contains('minimized') && e.target === monitor) {
+                monitor.classList.remove('minimized');
+                monitorToggleBtn.textContent = 'Minimize';
+            }
+        });
+        
+        // Voice Recognition
+        let recognition = null;
+        
+        function startVoiceRecognition() {
+            // Check for HTTPS (required for microphone)
+            if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                alert('Voice mode requires HTTPS or localhost. Current: ' + location.protocol);
+                logCommand({ type: 'error', message: 'Voice requires HTTPS' });
+                return;
+            }
+            
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                alert('Voice recognition not supported in this browser. Please use Chrome.');
+                logCommand({ type: 'error', message: 'Voice not supported' });
+                return;
+            }
+            
+            if (recognition) {
+                recognition.stop();
+            }
+            
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+            
+            recognition.onstart = () => {
+                console.log('🎤 Voice recognition STARTED');
+                logCommand({ type: 'status', message: 'Voice recognition active' });
+                // Show voice instructions
+                document.getElementById('voiceInstructions').classList.add('show');
+            };
+            
+            recognition.onresult = (event) => {
+                const command = event.results[event.results.length - 1][0].transcript.toLowerCase();
+                console.log('🎤 Voice heard:', command);
+                processVoiceCommand(command);
+            };
+            
+            recognition.onerror = (event) => {
+                console.error('🎤 Voice error:', event.error);
+                logCommand({ type: 'error', message: 'Voice error: ' + event.error });
+                
+                if (event.error === 'not-allowed') {
+                    alert('Microphone permission denied. Please allow microphone access in browser settings.');
+                } else if (event.error === 'no-speech') {
+                    console.log('No speech detected, continuing...');
+                }
+            };
+            
+            recognition.onend = () => {
+                console.log('🎤 Voice recognition ended');
+                // Restart if still in voice mode
+                if (state.mode === 'voice') {
+                    setTimeout(() => {
+                        if (state.mode === 'voice') {
+                            try {
+                                recognition.start();
+                                console.log('🎤 Voice recognition restarted');
+                            } catch (e) {
+                                console.error('Failed to restart:', e);
+                            }
+                        }
+                    }, 100);
+                }
+            };
+            
+            try {
+                recognition.start();
+                console.log('🎤 Attempting to start voice recognition...');
+            } catch (error) {
+                console.error('🎤 Failed to start voice recognition:', error);
+                alert('Failed to start voice recognition: ' + error.message);
+                logCommand({ type: 'error', message: 'Voice start failed' });
+            }
+        }
+        
+        function stopVoiceRecognition() {
+            if (recognition) {
+                recognition.stop();
+                recognition = null;
+                console.log('🎤 Voice recognition stopped');
+                logCommand({ type: 'status', message: 'Voice recognition stopped' });
+            }
+        }
+        
+        function processVoiceCommand(command) {
+            console.log('🎤 Processing:', command);
+            
+            let detectedCommand = null;
+            let commandType = null;
+            
+            if (command.includes('forward')) {
+                detectedCommand = 'forward';
+                commandType = 'FORWARD ⬆️';
+                sendCommand({ type: 'voice', command: 'forward' });
+            } else if (command.includes('backward') || command.includes('back')) {
+                detectedCommand = 'backward';
+                commandType = 'BACKWARD ⬇️';
+                sendCommand({ type: 'voice', command: 'backward' });
+            } else if (command.includes('left')) {
+                detectedCommand = 'left';
+                commandType = 'LEFT ⬅️';
+                sendCommand({ type: 'voice', command: 'left' });
+            } else if (command.includes('right')) {
+                detectedCommand = 'right';
+                commandType = 'RIGHT ➡️';
+                sendCommand({ type: 'voice', command: 'right' });
+            } else if (command.includes('stop')) {
+                detectedCommand = 'stop';
+                commandType = 'STOP 🛑';
+                sendCommand({ type: 'voice', command: 'stop' });
+            } else if (command.includes('dance')) {
+                detectedCommand = 'dance';
+                commandType = 'DANCE 💃';
+                sendCommand({ type: 'function', value: 'f1' });
+            } else if (command.includes('anger') || command.includes('angry')) {
+                detectedCommand = 'anger';
+                commandType = 'ANGER 😠';
+                sendCommand({ type: 'function', value: 'f2' });
+            } else if (command.includes('fun')) {
+                detectedCommand = 'fun';
+                commandType = 'FUN 😄';
+                sendCommand({ type: 'function', value: 'f3' });
+            } else {
+                console.log('🎤 Unknown command:', command);
+                logCommand({ type: 'voice', command: 'unknown: ' + command });
+                showVoiceFeedback('❓ Unknown: "' + command + '"');
+                return;
+            }
+            
+            // Show visual feedback
+            if (commandType) {
+                showVoiceFeedback(commandType);
+                logCommand({ 
+                    type: 'voice_recognized', 
+                    heard: command,
+                    executed: detectedCommand 
+                });
+            }
+        }
+        
+        // Show voice feedback message
+        function showVoiceFeedback(message) {
+            const feedback = document.getElementById('voiceFeedback');
+            feedback.textContent = message;
+            feedback.classList.add('show');
+            
+            setTimeout(() => {
+                feedback.classList.remove('show');
+            }, 1500);
+        }
+        
+        // Gyro Control
+        let gyroActive = false;
+        
+        function startGyroControl() {
+            console.log('📱 Attempting to start gyro control...');
+            
+            // Check for HTTPS (required for motion sensors on some browsers)
+            if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                alert('Gyro mode may require HTTPS on some devices. Current: ' + location.protocol);
+                logCommand({ type: 'warning', message: 'Gyro may need HTTPS' });
+            }
+            
+            if (typeof DeviceOrientationEvent === 'undefined') {
+                alert('Gyro control not supported on this device');
+                logCommand({ type: 'error', message: 'Gyro not supported' });
+                return;
+            }
+            
+            // Request permission for iOS 13+
+            if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                console.log('📱 Requesting iOS permission...');
+                DeviceOrientationEvent.requestPermission()
+                    .then(permissionState => {
+                        console.log('📱 iOS permission:', permissionState);
+                        if (permissionState === 'granted') {
+                            gyroActive = true;
+                            window.addEventListener('deviceorientation', handleOrientation);
+                            console.log('📱 Gyro control STARTED (iOS)');
+                            logCommand({ type: 'status', message: 'Gyro active (iOS)' });
+                        } else {
+                            alert('Gyro permission denied');
+                            logCommand({ type: 'error', message: 'Gyro permission denied' });
+                        }
+                    })
+                    .catch(err => {
+                        console.error('📱 Permission error:', err);
+                        alert('Gyro permission error: ' + err.message);
+                        logCommand({ type: 'error', message: 'Gyro permission error' });
+                    });
+            } else {
+                // Non-iOS devices
+                console.log('📱 Starting gyro (non-iOS)...');
+                gyroActive = true;
+                window.addEventListener('deviceorientation', handleOrientation);
+                console.log('📱 Gyro control STARTED');
+                logCommand({ type: 'status', message: 'Gyro active' });
+                
+                // Send test command after 1 second to verify it's working
+                setTimeout(() => {
+                    if (gyroActive && state.mode === 'gyro') {
+                        console.log('📱 Gyro test: Waiting for device movement...');
+                        logCommand({ type: 'status', message: 'Tilt device to generate commands' });
+                    }
+                }, 1000);
+            }
+        }
+        
+        function stopGyroControl() {
+            gyroActive = false;
+            window.removeEventListener('deviceorientation', handleOrientation);
+            console.log('📱 Gyro control stopped');
+            logCommand({ type: 'status', message: 'Gyro stopped' });
+        }
+        
+        let lastGyroSend = 0;
+        const GYRO_THROTTLE = 200; // Send gyro data every 200ms
+        
+        function handleOrientation(event) {
+            if (state.mode !== 'gyro' || !gyroActive) {
+                return;
+            }
+            
+            const now = Date.now();
+            if (now - lastGyroSend < GYRO_THROTTLE) {
+                return; // Throttle updates
+            }
+            lastGyroSend = now;
+            
+            const tiltLR = event.gamma; // -90 to 90 (left-right)
+            const tiltFB = event.beta;  // -180 to 180 (front-back)
+            
+            console.log('📱 Gyro values:', { lr: tiltLR, fb: tiltFB });
+            
+            if (tiltLR !== null && tiltFB !== null) {
+                sendCommand({
+                    type: 'gyro',
+                    tilt: { 
+                        lr: parseFloat(tiltLR.toFixed(1)), 
+                        fb: parseFloat(tiltFB.toFixed(1)) 
+                    }
+                });
+            } else {
+                console.log('📱 Gyro values are null');
+            }
+        }
+        
+        // Status Update
+        function updateStatus() {
+            const statusDiv = document.getElementById('statusDisplay');
+            statusDiv.textContent = `Mode: ${state.mode.toUpperCase()} | Connection: ${state.connection.toUpperCase()}`;
+            statusDiv.classList.add('show');
+            setTimeout(() => statusDiv.classList.remove('show'), 3000);
+        }
+    </script>
+</body>
+</html>
